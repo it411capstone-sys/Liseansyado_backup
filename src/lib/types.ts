@@ -91,7 +91,7 @@ export type Feedback = {
 export type VerificationStatus = 'Pending' | 'Approved' | 'Rejected';
 
 export type VerificationSubmission = {
-  id: string;
+  id?: string; // Optional because we use the doc ID for this
   fisherfolkId: string;
   fisherfolkName: string;
   fisherfolkAvatar: string;

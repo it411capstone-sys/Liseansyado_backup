@@ -161,20 +161,24 @@ export default function FisherfolkHomePage() {
     const { t } = useTranslation();
     const { user, userData } = useAuth();
     const { toast } = useToast();
-    const [userVerification, setUserVerification] = useState<VerificationSubmission | null>(null);
+    const [userVerification, setUserVerification] = useState<VerificationSubmission | null | undefined>(undefined);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     useEffect(() => {
         if (user) {
-            const unsub = onSnapshot(doc(db, "verificationSubmissions", `VERIFY-${user.uid}`), (doc) => {
-                setIsSubmitting(false); // New data from DB, so no longer submitting
+            const docId = `VERIFY-${user.uid}`;
+            const unsub = onSnapshot(doc(db, "verificationSubmissions", docId), (doc) => {
                 if (doc.exists()) {
-                    setUserVerification({ id: doc.id, ...doc.data() } as VerificationSubmission);
+                    setUserVerification(doc.data() as VerificationSubmission);
                 } else {
                     setUserVerification(null);
                 }
+                setIsSubmitting(false); // New data arrived, so we are no longer in a submitting state
             });
-            return () => unsub();
+
+            return () => unsub(); // Cleanup subscription on component unmount
+        } else {
+            setUserVerification(undefined); // Reset on logout
         }
     }, [user]);
     
@@ -187,7 +191,7 @@ export default function FisherfolkHomePage() {
         setIsSubmitting(true);
         toast({
             title: "Submitting Verification...",
-            description: "Your documents are being uploaded in the background.",
+            description: "Your documents are being uploaded. This may take a moment. Please do not close the window.",
         });
 
         const processSubmission = async () => {
@@ -206,8 +210,7 @@ export default function FisherfolkHomePage() {
                 
                 const submissionId = `VERIFY-${user.uid}`;
 
-                const newSubmissionData: VerificationSubmission = {
-                    id: submissionId,
+                const newSubmissionData: Omit<VerificationSubmission, 'id'> = {
                     fisherfolkId: user.uid,
                     fisherfolkName: userData.displayName,
                     fisherfolkAvatar: `https://i.pravatar.cc/150?u=${userData.email}`,
@@ -228,7 +231,7 @@ export default function FisherfolkHomePage() {
                     title: "Verification Submitted",
                     description: "Your documents have been submitted successfully. Please wait for the admin to verify your account.",
                 });
-
+                
             } catch (error) {
                 console.error("Error submitting verification: ", error);
                 toast({
@@ -236,7 +239,7 @@ export default function FisherfolkHomePage() {
                     title: "Submission Failed",
                     description: "Could not save your verification details. Please try again.",
                 });
-                 setIsSubmitting(false); // Reset on error
+                setIsSubmitting(false); // Reset on error
             }
         };
         
@@ -262,6 +265,21 @@ export default function FisherfolkHomePage() {
     [userVerification, isVerified, isRejected]);
 
     const renderStatusCard = () => {
+        // Still loading data from Firestore
+        if (userVerification === undefined) {
+             return (
+                <Card className="mb-8 border-gray-500/20 bg-gray-500/5">
+                    <CardHeader className="flex flex-row items-center gap-4">
+                        <Loader2 className="h-8 w-8 text-gray-600 animate-spin" />
+                        <div>
+                            <CardTitle>{t("Loading Status...")}</CardTitle>
+                            <CardDescription>{t("Checking your verification details.")}</CardDescription>
+                        </div>
+                    </CardHeader>
+                </Card>
+            );
+        }
+
         if (isSubmitting) {
             return (
                  <Card className="mb-8 border-blue-500/50 bg-blue-500/5">
@@ -335,7 +353,7 @@ export default function FisherfolkHomePage() {
             );
         }
 
-        // Default state: not submitted yet
+        // Default state: not submitted yet (userVerification is null)
         return (
             <Card className="mb-8 border-yellow-500/50 bg-yellow-500/5">
                 <CardHeader className="flex flex-row items-center gap-4">
@@ -432,5 +450,3 @@ export default function FisherfolkHomePage() {
     </div>
   );
 }
-
-    
